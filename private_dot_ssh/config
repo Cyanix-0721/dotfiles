@@ -2,5 +2,10 @@ Host github.com
     HostName github.com
     User git
 
+
+Host example-host
+    HostName example.com
+    User example-user
+
 Host *
     AddKeysToAgent yes
