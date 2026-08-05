@@ -2,7 +2,6 @@
 Host github.com
     HostName github.com
     User git
-    ProxyCommand cmd /c %%USERPROFILE%%\.local\bin\ssh-proxy-wrapper.cmd %h %p
 
 Host example-host
     HostName example.com
@@ -12,7 +11,6 @@ Host example-host
 Host github.com
     HostName github.com
     User git
-    ProxyCommand ~/.local/bin/ssh-proxy-wrapper.sh %h %p
 
 Host example-host
     HostName example.com
