@@ -34,6 +34,8 @@ scripts/                  独立工具脚本(.chezmoiignore 排除,不同步 hom
 │  └─ tests/              Pester + bash 单测
 └─ rsync/ rename/ reflector/ install_uv_dependencies.py 等
                           各工具用途见 README「辅助脚本」
+configs/                  跨端配置模板(.chezmoiignore 排除,不同步 home)
+└─ mihomo/                Mihomo 通用配置模板(config.example.yaml)
 ```
 
 `README.md`、`AGENTS.md`、`ruff.toml`、`.prettierrc` 等仓库级文件同样被 `.chezmoiignore` 排除,不会同步到 home。

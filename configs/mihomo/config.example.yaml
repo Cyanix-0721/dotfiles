@@ -1,0 +1,746 @@
+# 此为精简配置，如需更为详细的配置，可参考 https://wiki.metacubex.one/config
+
+# —————————
+# 基础设置
+mixed-port: 7890
+redir-port: 9797
+tproxy-port: 9898
+ipv6: false
+mode: Rule
+allow-lan: true
+disable-keep-alive: true
+geodata-mode: false
+geo-auto-update: false
+geo-update-interval: 24
+updatetime: &Time 86400
+unified-delay: true
+tcp-concurrent: true
+log-level: silent # debug / silent
+find-process-mode: strict
+proxy_fp: &proxy_fp
+  client-fingerprint: chrome
+external-controller: 127.0.0.1:9090
+external-ui-url: 'https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip'
+external-ui: './dashboard'
+secret: '' # 面板访问密码，如在公网访问建议设置
+# —————————
+# 局域网与热点共享免密及路由优化
+skip-auth-prefixes:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 127.0.0.1/8
+  - 100.64.0.0/10
+# —————————
+# 健康检查（proxy-provider 公共模板，仅订阅部分使用）
+p: &p
+  type: http
+  interval: *Time
+  # 订阅节点健康/延迟检测（非关键项，可忽略）。
+  # 统一在此配置，各 provider 直接用 <<: *p 引用，
+  # 勿再在 provider 内重复写 health-check，避免 merge 键冲突（Map keys must be unique）
+  health-check:
+    enable: true
+    url: 'https://cp.cloudflare.com/generate_204'
+    interval: 900
+    timeout: 3000
+    tolerance: 100
+  proxy: 订阅更新
+  exclude-filter: '(?i)套餐|重置|剩余|到期|订阅|群|账户|流量|有效期|时间|官网|失联|余额|建议|Traffic|Expire'
+  header: # 如遇订阅加载不出来请切换ua
+    User-Agent: # 使用注释法由上到下 默认使用第一个
+      - 'ClashMetaForAndroid/2.11.2.Meta'
+      - 'clash-verge/v2.2.3'
+      - 'ClashforWindows/0.19.23'
+      - 'clash.meta'
+      - 'mihomo'
+# —————————
+# 全部节点配置
+All_Nodes: &All_Nodes
+  type: url-test
+  interval: *Time
+  lazy: true
+  timeout: 5000
+  url: 'https://cp.cloudflare.com/generate_204'
+# —————————
+# 订阅地址相关
+sub:
+  example-1: &sub_example_1 'https://example.com/subscribe/1'
+  example-2: &sub_example_2 'https://example.com/subscribe/2'
+proxy-providers:
+  example-1:
+    <<: [*p, *proxy_fp]
+    url: *sub_example_1
+    path: ./proxies/example-1.yaml
+  example-2:
+    <<: [*p, *proxy_fp]
+    url: *sub_example_2
+    path: ./proxies/example-2.yaml
+profile:
+  store-selected: true
+  store-fake-ip: true
+# —————————
+# 嗅探模块
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: false
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 5228, 8443]
+    QUIC:
+      ports: [443, 8443]
+  force-domain:
+    - '+.v2ex.com'
+  skip-domain: # 如遇需内部通信的应用请放行该域名
+    - 'Mijia Cloud'
+# —————————
+# 网卡模块
+# 如需使用 建议先阅读文档：https://wiki.metacubex.one/config/inbound/tun/
+tun:
+  enable: true
+  device: Meta
+  stack: mips # mihomo v1.19.31+ 默认协议栈；旧内核可改回 mixed / gvisor
+  dns-hijack:
+    - any:53
+    - tcp://any:53
+  udp-timeout: 300
+  auto-route: true
+  auto-redirect: true
+  auto-detect-interface: true
+  strict-route: false
+  endpoint-independent-nat: true
+# —————————
+# Host
+hosts:
+  services.googleapis.cn: services.googleapis.com
+# —————————
+# DNS模块
+# 整体架构（手机 box·mihomo TUN + ADG Home 可选）：
+#   本机流量   → TUN dns-hijack(any:53) → 本 mihomo DNS 分流
+#   国内域名   → 默认走国内 DoH（如本机启用 ADG 127.0.0.1:5591 可取消下方注释）
+#   热点设备   → 热点机IP:53 → 模块/ADG 承接至 5591 过滤 → upstream 至本 mihomo 1053 分流
+#   兼容性：ADG 为可选组件（仅监听 5591，关 iptables）。
+#           mihomo 自身解析均有 DoH 兜底，ADG 开关不影响整体可用。
+dns:
+  enable: true
+  use-hosts: true
+  ipv6: false
+  cache-algorithm: arc
+  prefer-h3: false
+  # 局域网 DNS 监听：作为 ADG(5591) 的 upstream，也是热点设备的兜底 DNS。
+  # 热点设备 DNS=热点机IP:53（由模块转发至 ADG 5591，ADG 再转本 1053）；
+  # ADG 关闭时，需由 box 模块将 53 直接转发到此 1053 兜底。
+  listen: 0.0.0.0:1053
+  # fake-ip 专属项，redir-host 下不生效，注释保留便于回退
+  # fake-ip-range: 198.18.0.0/16
+  # fake-ip-range6: fdfe:dcba:9876::/64
+  enhanced-mode: redir-host
+  # fake-ip-filter:
+  #   - 'RULE-SET:CN_域'
+  #   - 'RULE-SET:Private_域'
+  #   - 'RULE-SET:GoogleFCM_域'
+  #   - 'RULE-SET:Fake-IP-Filter'
+  proxy-server-nameserver:
+    # Tencent
+    - https://1.12.12.12:443/dns-query#🌐 本机·本地直连&h3=false
+    - https://120.53.53.53:443/dns-query#🌐 本机·本地直连&h3=false
+    # Alibaba
+    - https://223.5.5.5:443/dns-query#🌐 本机·本地直连&h3=true
+    - https://223.6.6.6:443/dns-query#🌐 本机·本地直连&h3=true
+  # 国内/微软/苹果域名：
+  #   - 默认走国内 DoH；如需本机 ADG(127.0.0.1:5591) 做国内广告过滤 + 缓存，取消下方注释即可
+  #   - 微软/苹果的直连/代理由下方 Microsoft / Apple 策略组手动控制，与解析无关
+  nameserver-policy:
+    'RULE-SET:CN_域,Microsoft_域,Apple_域':
+      # AdGuard Home（可选：本机启用 ADG 5591 时取消注释）
+      # - 127.0.0.1:5591
+      # Tencent
+      - https://1.12.12.12:443/dns-query#🌐 本机·本地直连&h3=false
+      - https://120.53.53.53:443/dns-query#🌐 本机·本地直连&h3=false
+      # Alibaba
+      - https://223.5.5.5:443/dns-query#🌐 本机·本地直连&h3=true
+      - https://223.6.6.6:443/dns-query#🌐 本机·本地直连&h3=true
+  nameserver:
+    # Google
+    - https://8.8.8.8:443/dns-query#DNS连接&h3=false
+    - https://8.8.4.4:443/dns-query#DNS连接&h3=false
+    # Cloudflare
+    - https://1.1.1.1:443/dns-query#DNS连接&h3=true
+    - https://1.0.0.1:443/dns-query#DNS连接&h3=true
+  direct-nameserver:
+    - 1.12.12.12
+    - 120.53.53.53
+    - 223.5.5.5
+    - 223.6.6.6
+# —————————
+proxies:
+  - { name: 🌐 本机·本地直连, type: direct, udp: true }
+  - { name: ⛔️ 禁止·拒绝连接, type: reject }
+  - { name: 🌐 DNS_Hijack, type: dns }
+proxy_groups: &proxy_groups
+  type: select
+  proxies:
+    - 总模式
+    - ALL·延迟最低
+    - ALL·负载均衡
+    - ALL·故障转移
+    - ALL·台湾
+    - ALL·香港
+    - ALL·美国
+    - ALL·日本
+    - ALL·新加坡
+    - ALL·其它
+    - ⛔️ 禁止·拒绝连接
+    - 🌐 本机·本地直连
+# —————————
+# 代理策略组配置
+proxy-groups:
+  - name: 总模式 # 总策略组，用于选择全局代理模式（延迟最低/负载均衡/手动指定地区等）
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/All.svg'
+    type: select
+    proxies:
+      - ALL·手动选择
+      - ALL·延迟最低
+      - ALL·负载均衡
+      - ALL·故障转移
+      - ALL·日本
+      - ALL·台湾
+      - ALL·香港
+      - ALL·美国
+      - ALL·新加坡
+      - ALL·其它
+      - 🌐 本机·本地直连
+  - name: 订阅更新 # 手动触发订阅更新时使用的出口（需配合 proxy-providers 使用）
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Update.svg'
+    type: select
+    proxies:
+      - 🌐 本机·本地直连
+      - 总模式
+  # -------- 应用分流策略组 --------
+  - name: BiliBili # 哔哩哔哩分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/BiliBili.svg'
+    <<: *proxy_groups
+  - name: Steam # Steam 游戏平台分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Steam.svg'
+    <<: *proxy_groups
+  - name: Apple # Apple 服务（iCloud、App Store 等）分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Apple.svg'
+    <<: *proxy_groups
+  - name: Microsoft # Microsoft 服务（Windows 更新、OneDrive、Office 等）分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Microsoft.svg'
+    <<: *proxy_groups
+  - name: E-hentai # E-hentai 图站分流策略组
+    icon: 'https://v6.gh-proxy.org/https://github.com/musiyun124/mihomo/raw/refs/heads/main/icon2/E-hentai.png'
+    <<: *proxy_groups
+  - name: Pixiv # Pixiv 插画社区分流策略组
+    icon: 'https://v6.gh-proxy.org/https://github.com/musiyun124/mihomo/raw/refs/heads/main/icon2/Pixiv.png'
+    <<: *proxy_groups
+  - name: Telegram # Telegram 即时通讯分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Telegram.svg'
+    <<: *proxy_groups
+  - name: Discord # Discord 语音/文字聊天分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Discord.svg'
+    <<: *proxy_groups
+  - name: Spotify # Spotify 音乐流媒体分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Spotify.svg'
+    <<: *proxy_groups
+  - name: TikTok # TikTok 短视频分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/TikTok.svg'
+    <<: *proxy_groups
+  - name: YouTube # YouTube 视频流媒体分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/YouTube.svg'
+    <<: *proxy_groups
+  - name: Google # Google 服务（搜索、地图、Drive 等）分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Google.svg'
+    <<: *proxy_groups
+  - name: GoogleFCM # Google Firebase Cloud Messaging（推送通知）分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/GoogleFCM.svg'
+    <<: *proxy_groups
+  - name: AI # AI 服务分流策略组（OpenAI、Claude、Gemini、Copilot 等）
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/OpenAI.svg'
+    <<: *proxy_groups
+  - name: GitHub # GitHub 代码托管平台分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/GitHub.svg'
+    <<: *proxy_groups
+  - name: Twitter(X) # Twitter / X 社交平台分流策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Twitter.svg'
+    <<: *proxy_groups
+  - name: Crypto # 加密货币相关网站分流策略组
+    icon: 'https://raw.githubusercontent.com/chaoscard/proxyrules/master/Bitcoin.png'
+    <<: *proxy_groups
+  - name: PayPal # PayPal 在线支付平台分流策略组
+    icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/PayPal.png'
+    <<: *proxy_groups
+  - name: Tracker # BT 公网 Tracker 分流策略组
+    icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png'
+    <<: *proxy_groups
+  - name: 直连名单 # 自定义直连黑/白名单策略（强制直连或走代理）
+    icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/China.png'
+    type: select
+    proxies:
+      - 🌐 本机·本地直连
+      - 总模式
+      - ⛔️ 禁止·拒绝连接
+  - name: 代理名单 # 自定义代理白名单策略（强制走代理）
+    icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Global.png'
+    <<: *proxy_groups
+  - name: DNS连接 # DNS over HTTPS 查询出口策略组
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/DNS.svg'
+    <<: *proxy_groups
+  - name: 漏网之鱼 # 兜底策略组，未匹配到任何规则的流量走此出口
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/HBASE-copy.svg'
+    <<: *proxy_groups
+  - name: 广告拦截 # 广告/追踪域名处理策略（可放行 / 丢弃 / 拒绝连接，默认放行、需时手动切丢弃）
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/No-ads-all.svg'
+    type: select
+    proxies:
+      - PASS
+      - REJECT-DROP
+      - ⛔️ 禁止·拒绝连接
+      - 🌐 DNS_Hijack
+  - name: WebRTC # WebRTC 泄露防护策略（默认拦截以保护真实 IP）
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/WebRTC.svg'
+    type: select
+    proxies:
+      - ⛔️ 禁止·拒绝连接
+      - 🌐 DNS_Hijack
+      - REJECT-DROP
+      - PASS
+  # 手动选择节点策略组
+  - name: ALL·手动选择 # 手动选择任意单个节点（含 url/timeout，可手动触发测延迟选节点）
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Return.svg'
+    type: select
+    include-all-providers: true
+    <<: *All_Nodes
+  # -------- 自动策略组 --------
+  - name: ALL·延迟最低 # 自动选择所有节点中延迟最低的节点
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Return.svg'
+    type: url-test
+    include-all-providers: true
+    <<: *All_Nodes
+  - name: ALL·负载均衡 # 轮询使用所有节点，分散流量负载
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Return.svg'
+    type: load-balance
+    strategy: round-robin
+    include-all-providers: true
+    <<: *All_Nodes
+  - name: ALL·故障转移 # 按序切换节点，当前节点不可用时自动切换到下一个
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Return.svg'
+    type: fallback
+    include-all-providers: true
+    <<: *All_Nodes
+  # -------- 地区节点分组 --------
+  - name: ALL·日本 # 手动选择日本节点
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/JP.svg'
+    type: select
+    filter: '^(?=.*(日本|川日|东京|大阪|泉日|埼玉|沪日|深日|[^-]日|JP|Japan)).*$'
+    include-all-providers: true
+    <<: *All_Nodes
+  - name: ALL·台湾 # 手动选择台湾节点
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/CN.svg'
+    type: select
+    filter: '^(?=.*(台|新北|彰化|TW|Taiwan|taipei)).*$'
+    include-all-providers: true
+    <<: *All_Nodes
+  - name: ALL·香港 # 手动选择香港节点
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/HK.svg'
+    type: select
+    filter: '^(?=.*(港|HK|hk|Hong Kong|HongKong|hongkong)).*$'
+    include-all-providers: true
+    <<: *All_Nodes
+  - name: ALL·美国 # 手动选择美国节点
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/US.svg'
+    type: select
+    filter: '^(?=.*(美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|US|United States)).*$'
+    include-all-providers: true
+    <<: *All_Nodes
+  - name: ALL·新加坡 # 手动选择新加坡节点
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Singapore.svg'
+    type: select
+    filter: '^(?=.*(新加坡|坡|狮城|SG|Singapore)).*$'
+    include-all-providers: true
+    <<: *All_Nodes
+  - name: ALL·其它 # 手动选择未被上述地区覆盖的节点（兜底地区策略）
+    icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/Globe.svg'
+    type: select
+    filter: '^(?!.*(港|HK|hk|Hong Kong|HongKong|hongkong|日本|川日|东京|大阪|泉日|埼玉|沪日|深日|[^-]日|JP|Japan|美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|US|United States|台|新北|彰化|TW|Taiwan|新加坡|坡|狮城|SG|Singapore|灾|网易|Netease|套餐|重置|剩余|到期|订阅|群|账户|流量|有效期|时间|官网|拒绝|DNS|Ch|网址|售|防失)).*$'
+    include-all-providers: true
+    <<: *All_Nodes
+# —————————
+rule-anchor:
+  Local: &Local { type: file, behavior: classical, format: text }
+  IPCIDR: &IPCIDR { type: http, behavior: ipcidr, format: mrs, interval: *Time }
+  Domain: &Domain { type: http, behavior: domain, format: mrs, interval: *Time }
+# —————————
+# Github Actions 每日自动同步跟随更新
+# 规则提供者: https://github.com/MetaCubeX/meta-rules-dat
+rule-providers:
+  # -------- 功能性规则 --------
+  WebRTC_端/域:
+    <<: *Domain
+    path: ./rule_provider/WebRTC.mrs
+    url: 'https://cdn.jsdelivr.net/gh/musiyun124/mihomo@main/rules/WebRTC.mrs'
+
+  No-ads-all_域:
+    <<: *Domain
+    path: ./rule_provider/No-ads-all.mrs
+    url: 'https://cdn.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/Filters/AWAvenue-Ads-Rule-Clash.mrs'
+
+  HTTPDNS-CN:
+    <<: *Domain
+    path: ./rule_provider/category-httpdns-cn.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-httpdns-cn.mrs'
+
+  Category-DoH:
+    <<: *Domain
+    path: ./rule_provider/category-doh.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-doh.mrs'
+
+  # -------- 应用分流规则 --------
+  # --- BiliBili ---
+  BiliBili_域:
+    <<: *Domain
+    path: ./rule_provider/BiliBili.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/bilibili.mrs'
+
+  BiliBili_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/BiliBili_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo-lite/geoip/bilibili.mrs'
+
+  # --- GitHub ---
+  GitHub_域:
+    <<: *Domain
+    path: ./rule_provider/GitHub.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/github.mrs'
+
+  # --- Discord ---
+  Discord_域:
+    <<: *Domain
+    path: ./rule_provider/Discord.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/discord.mrs'
+
+  # --- TikTok ---
+  TikTok_域:
+    <<: *Domain
+    path: ./rule_provider/TikTok.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/tiktok.mrs'
+
+  # --- Twitter(X) ---
+  Twitter_域:
+    <<: *Domain
+    path: ./rule_provider/Twitter.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/twitter.mrs'
+
+  Twitter_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/Twitter_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/twitter.mrs'
+
+  # --- YouTube ---
+  YouTube_域:
+    <<: *Domain
+    path: ./rule_provider/YouTube.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/youtube.mrs'
+
+  # --- GoogleFCM ---
+  GoogleFCM_域:
+    <<: *Domain
+    path: ./rule_provider/GoogleFCM.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/googlefcm.mrs'
+
+  # --- Google ---
+  Google_域:
+    <<: *Domain
+    path: ./rule_provider/Google.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/google.mrs'
+
+  Google_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/Google_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/google.mrs'
+
+  # --- Spotify ---
+  Spotify_域:
+    <<: *Domain
+    path: ./rule_provider/Spotify.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/spotify.mrs'
+
+  Spotify_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/Spotify_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/peiyingyao/Rule-for-OCD@master/rule/Clash/Spotify/Spotify_OCD_IP.mrs'
+
+  # --- AI ---
+  AI_域:
+    <<: *Domain
+    path: ./rule_provider/AI.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-ai-!cn.mrs'
+
+  AI_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/AI_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/ai.mrs'
+
+  # --- Apple ---
+  Apple_域:
+    <<: *Domain
+    path: ./rule_provider/Apple.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/apple.mrs'
+
+  Apple_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/Apple_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo-lite/geoip/apple.mrs'
+
+  Bing:
+    <<: *Domain
+    path: ./rule_provider/bing.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/bing.mrs'
+
+  # --- Microsoft ---
+  Microsoft_域:
+    <<: *Domain
+    path: ./rule_provider/Microsoft.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/microsoft.mrs'
+
+  # --- Telegram ---
+  Telegram_域:
+    <<: *Domain
+    path: ./rule_provider/Telegram.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/telegram.mrs'
+
+  Telegram_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/Telegram_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/telegram.mrs'
+
+  # --- E-hentai ---
+  E-hentai_域:
+    <<: *Domain
+    path: ./rule_provider/E-hentai.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/ehentai.mrs'
+
+  # --- Pixiv ---
+  Pixiv_域:
+    <<: *Domain
+    path: ./rule_provider/Pixiv.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/pixiv.mrs'
+
+  # --- Crypto ---
+  Crypto_域:
+    <<: *Domain
+    path: ./rule_provider/Crypto.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-cryptocurrency.mrs'
+
+  # --- PayPal ---
+  PayPal_域:
+    <<: *Domain
+    path: ./rule_provider/PayPal.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/paypal.mrs'
+
+  # --- Tracker ---
+  Tracker_域:
+    <<: *Domain
+    path: ./rule_provider/Tracker.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-public-tracker.mrs'
+
+  # -------- 游戏平台规则 --------
+  GameDownload:
+    <<: *Domain
+    path: ./rule_provider/category-game-platforms-download.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-game-platforms-download.mrs'
+
+  GamesCN:
+    <<: *Domain
+    path: ./rule_provider/category-games-cn.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-games-cn.mrs'
+
+  # --- Steam ---
+  Steam_域:
+    <<: *Domain
+    path: ./rule_provider/Steam.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/steam.mrs'
+
+  PlayStation:
+    <<: *Domain
+    path: ./rule_provider/playstation.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/playstation.mrs'
+
+  Origin:
+    <<: *Domain
+    path: ./rule_provider/origin.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/origin.mrs'
+
+  Blizzard:
+    <<: *Domain
+    path: ./rule_provider/blizzard.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/blizzard.mrs'
+
+  Epic:
+    <<: *Domain
+    path: ./rule_provider/epicgames.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/epicgames.mrs'
+
+  GOG:
+    <<: *Domain
+    path: ./rule_provider/gog.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/gog.mrs'
+
+  EA:
+    <<: *Domain
+    path: ./rule_provider/ea.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/ea.mrs'
+
+  Ubisoft:
+    <<: *Domain
+    path: ./rule_provider/ubisoft.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/ubisoft.mrs'
+
+  Xbox:
+    <<: *Domain
+    path: ./rule_provider/xbox.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/xbox.mrs'
+
+  Nintendo:
+    <<: *Domain
+    path: ./rule_provider/nintendo.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/nintendo.mrs'
+
+  GamesGlobal:
+    <<: *Domain
+    path: ./rule_provider/category-games-!cn.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-games-!cn.mrs'
+
+  Private_域:
+    <<: *Domain
+    path: ./rule_provider/Private.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs'
+
+  Private_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/Private_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/private.mrs'
+
+  # -------- 中国大陆兜底 --------
+  CN_域:
+    <<: *Domain
+    path: ./rule_provider/CN_域.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs'
+
+  CN_IP:
+    <<: *IPCIDR
+    path: ./rule_provider/CN_IP.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs'
+
+  # -------- Fake-IP / 本地网络 --------
+  Fake-IP-Filter:
+    <<: *Domain
+    path: ./rule_provider/Fake-IP-Filter.mrs
+    url: 'https://cdn.jsdelivr.net/gh/DustinWin/ruleset_geodata@mihomo-ruleset/fakeip-filter.mrs'
+
+# —————————
+# 规则优先级：从上到下依次匹配，命中即停止
+rules:
+  # -------- 自定义规则优先 --------
+  - DOMAIN-SUFFIX,oracle.com,DIRECT
+  - DOMAIN-SUFFIX,oraclecloud.com,DIRECT
+  - DOMAIN-SUFFIX,ocp.oraclecloud.com,DIRECT
+  - PROCESS-NAME,sub_store_node,订阅更新
+
+  # -------- DNS 端口劫持 --------
+  - DST-PORT,53,🌐 DNS_Hijack
+  - DST-PORT,853,DNS连接
+
+  # -------- 功能性拦截规则 --------
+  - RULE-SET,WebRTC_端/域,WebRTC
+  - RULE-SET,No-ads-all_域,广告拦截
+  - RULE-SET,HTTPDNS-CN,广告拦截
+  - RULE-SET,Category-DoH,广告拦截
+
+  # -------- 应用分流规则 --------
+  - PROCESS-NAME,tv.danmaku.bili,BiliBili
+  - RULE-SET,BiliBili_域,BiliBili
+  - RULE-SET,BiliBili_IP,BiliBili,no-resolve
+
+  - RULE-SET,GitHub_域,GitHub
+  - RULE-SET,Discord_域,Discord
+  - RULE-SET,TikTok_域,TikTok
+
+  - RULE-SET,Twitter_域,Twitter(X)
+  - RULE-SET,Twitter_IP,Twitter(X),no-resolve
+
+  - RULE-SET,YouTube_域,YouTube
+  - RULE-SET,GoogleFCM_域,GoogleFCM
+  - RULE-SET,Google_域,Google
+  - RULE-SET,Google_IP,Google,no-resolve
+
+  - RULE-SET,Spotify_域,Spotify
+  - RULE-SET,Spotify_IP,Spotify,no-resolve
+
+  - RULE-SET,AI_域,AI
+  - RULE-SET,AI_IP,AI,no-resolve
+
+  - DOMAIN-SUFFIX,copilot.microsoft.com,AI
+  - DOMAIN-SUFFIX,api.microsoftapp.net,AI
+  - DOMAIN-SUFFIX,copilot.azure.com,AI
+  - DOMAIN-SUFFIX,openai.azure.com,AI
+  - DOMAIN,edgeservices.bing.com,AI
+  - DOMAIN,sydney.bing.com,AI
+  - DOMAIN,img.bing.com,AI
+
+  - RULE-SET,Apple_域,Apple
+  - RULE-SET,Apple_IP,Apple,no-resolve
+
+  - RULE-SET,Bing,Microsoft
+  - RULE-SET,Microsoft_域,Microsoft
+
+  - RULE-SET,Telegram_域,Telegram
+  - RULE-SET,Telegram_IP,Telegram,no-resolve
+
+  - RULE-SET,E-hentai_域,E-hentai
+  - RULE-SET,Pixiv_域,Pixiv
+
+  # -------- 功能性/加密/金融 --------
+  - RULE-SET,Crypto_域,Crypto
+  - RULE-SET,PayPal_域,PayPal
+
+  # -------- Tracker / BT/PT --------
+  - DOMAIN-KEYWORD,torrent,Tracker
+  - DOMAIN-KEYWORD,tracker,Tracker
+  - RULE-SET,Tracker_域,Tracker
+
+  # -------- 游戏平台规则 --------
+  - DOMAIN-KEYWORD,steamcontent,🌐 本机·本地直连
+  - DOMAIN-KEYWORD,origin-a,🌐 本机·本地直连
+  - RULE-SET,GameDownload,🌐 本机·本地直连
+  - RULE-SET,GamesCN,🌐 本机·本地直连
+  - RULE-SET,Steam_域,Steam
+  - RULE-SET,PlayStation,Steam
+  - RULE-SET,Origin,Steam
+  - RULE-SET,Blizzard,Steam
+  - RULE-SET,Epic,Steam
+  - RULE-SET,GOG,Steam
+  - RULE-SET,EA,Steam
+  - RULE-SET,Ubisoft,Steam
+  - RULE-SET,Xbox,Steam
+  - RULE-SET,Nintendo,Steam
+  - RULE-SET,GamesGlobal,Steam
+
+  # -------- 本地网络 --------
+  - RULE-SET,Private_域,🌐 本机·本地直连
+  - RULE-SET,Private_IP,🌐 本机·本地直连,no-resolve
+
+  # -------- 中国大陆全局兜底 --------
+  - RULE-SET,CN_域,🌐 本机·本地直连
+  - RULE-SET,CN_IP,🌐 本机·本地直连,no-resolve
+
+  # -------- 末端兜底 --------
+  - MATCH,漏网之鱼
+# —————————
+

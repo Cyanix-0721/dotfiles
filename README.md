@@ -70,6 +70,7 @@ WSL quickstart 默认启用 **Windows OpenSSH agent 转发（win-ssh）**：WSL 
 | `dot_config/betterleaks/betterleaks.toml` | Betterleaks 密钥扫描器全局配置（继承内嵌默认规则集之上的自定义落点） |
 | `dot_config/billion-context/billion-context.json` | Billion-context 插件配置（压缩保护工具白名单，防止上下文压缩动到关键工具） |
 | `dot_cc-safety-net/private_policy.json` | CC Safety Net 用户级策略（standard 档、`~/.dsh` 凭据目录 deny_paths），部署为 `~/.cc-safety-net/policy.json` |
+| `configs/mihomo/config.example.yaml` | Mihomo 跨端通用配置模板（不走 chezmoi 同步，适配 Clash Verge Rev / Bettbox / FlClash，常开 TUN） |
 
 ## 辅助脚本
 

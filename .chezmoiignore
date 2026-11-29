@@ -6,6 +6,8 @@ README.md
 LICENSE
 .github/
 scripts/
+# 跨端/参考配置模板（不自动同步到 home）
+configs/
 
 # 仓库级开发/文档文件（不应同步到 home）
 AGENTS.md
