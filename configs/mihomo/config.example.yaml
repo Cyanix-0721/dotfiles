@@ -63,19 +63,20 @@ All_Nodes: &All_Nodes
   timeout: 5000
   url: 'https://cp.cloudflare.com/generate_204'
 # —————————
-# 订阅地址相关
-sub:
-  example-1: &sub_example_1 'https://example.com/subscribe/1'
-  example-2: &sub_example_2 'https://example.com/subscribe/2'
+# 订阅相关
 proxy-providers:
   example-1:
     <<: [*p, *proxy_fp]
-    url: *sub_example_1
+    url: 'https://example.com/subscribe/1'
     path: ./proxies/example-1.yaml
   example-2:
     <<: [*p, *proxy_fp]
-    url: *sub_example_2
+    url: 'https://example.com/subscribe/2'
     path: ./proxies/example-2.yaml
+  example-3:
+    <<: [*p, *proxy_fp]
+    url: 'https://example.com/subscribe/3'
+    path: ./proxies/example-3.yaml
 profile:
   store-selected: true
   store-fake-ip: true
@@ -279,16 +280,6 @@ proxy-groups:
   - name: Tracker # BT 公网 Tracker 分流策略组
     icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png'
     <<: *proxy_groups
-  - name: 直连名单 # 自定义直连黑/白名单策略（强制直连或走代理）
-    icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/China.png'
-    type: select
-    proxies:
-      - 🌐 本机·本地直连
-      - 总模式
-      - ⛔️ 禁止·拒绝连接
-  - name: 代理名单 # 自定义代理白名单策略（强制走代理）
-    icon: 'https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Global.png'
-    <<: *proxy_groups
   - name: DNS连接 # DNS over HTTPS 查询出口策略组
     icon: 'https://cdn.jsdelivr.net/gh/GitMetaio/Surfing@main/app/icon/DNS.svg'
     <<: *proxy_groups
@@ -373,7 +364,6 @@ proxy-groups:
     <<: *All_Nodes
 # —————————
 rule-anchor:
-  Local: &Local { type: file, behavior: classical, format: text }
   IPCIDR: &IPCIDR { type: http, behavior: ipcidr, format: mrs, interval: *Time }
   Domain: &Domain { type: http, behavior: domain, format: mrs, interval: *Time }
 # —————————
@@ -651,6 +641,7 @@ rules:
   - DOMAIN-SUFFIX,oracle.com,DIRECT
   - DOMAIN-SUFFIX,oraclecloud.com,DIRECT
   - DOMAIN-SUFFIX,ocp.oraclecloud.com,DIRECT
+  - DOMAIN-SUFFIX,serv00.com,DIRECT
   - PROCESS-NAME,sub_store_node,订阅更新
 
   # -------- DNS 端口劫持 --------
