@@ -244,6 +244,7 @@
                 @{ Name = 'scrcpy'; Desc = 'scrcpy (Android 投屏工具 / Android screen mirroring)'; Global = $false }
                 @{ Name = 'mkcert'; Desc = 'mkcert (本地 HTTPS 证书 / Local HTTPS certificates)'; Global = $false }
                 @{ Name = 'wireshark'; Desc = 'wireshark (网络协议分析器 / Network protocol analyzer)'; Global = $false }
+                @{ Name = 'lazyssh'; Desc = 'lazyssh (终端 SSH 连接管理工具 / Terminal-based SSH manager)'; Global = $false }
             )
         }
         'sys.openSsh' = @{
