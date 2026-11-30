@@ -265,15 +265,15 @@ if (Get-Command fnm -ErrorAction SilentlyContinue) {
 }
 #endregion
 
-#region dsh (npx) —— 仿 fish 的 abbr：基础 / w=web / wn=web --no-open；默认 / a=alpha / n=next 三通道
-# 通道说明：不指定 tag 走 npm 的 latest 标签（当前 0.2.2-rc.1）；@next 才是眼下最高（0.2.2-rc.3）；@alpha 为 alpha 通道。
-function dsh     { npx '@deepseek-ai/dsh' @args }
-function dshw    { npx '@deepseek-ai/dsh' web @args }
-function dshwn   { npx '@deepseek-ai/dsh' web --no-open @args }
-function dsha    { npx '@deepseek-ai/dsh@alpha' @args }
-function dshaw   { npx '@deepseek-ai/dsh@alpha' web @args }
-function dshawn  { npx '@deepseek-ai/dsh@alpha' web --no-open @args }
-function dshn    { npx '@deepseek-ai/dsh@next' @args }
-function dshnw   { npx '@deepseek-ai/dsh@next' web @args }
-function dshnwn  { npx '@deepseek-ai/dsh@next' web --no-open @args }
+#region npm global prefix（fnm 下跨 Node 版本共享全局包）
+# fnm 把 npm 全局 prefix 绑在当前 Node 版本的安装目录，切换大版本后已装的全局包会消失。
+# 固定到 ~/.npm-global，所有 Node 版本共用一份；用环境变量而非 .npmrc，
+# 避免 .npmrc 的 authToken 进仓库、也避免 chezmoi 接管后与 npm 自身写入打架。
+$npmGlobalPrefix = Join-Path $HOME '.npm-global'
+$env:npm_config_prefix = $npmGlobalPrefix
+# npm -g 装的命令（dsh 等）落在 prefix 根目录（Windows 下不加 \bin），须在 PATH 里才解析得到；
+# 幂等追加，避免每次重载 profile 重复写入
+if ($env:Path -notlike "*$npmGlobalPrefix*") {
+    $env:Path = "$npmGlobalPrefix;$env:Path"
+}
 #endregion
