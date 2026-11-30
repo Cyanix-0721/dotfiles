@@ -2,12 +2,20 @@
 {{- $email := promptStringOnce . "email" "Git email address" (output "git" "config" "--default" "" "user.email" | trim) -}}
 {{- $editor := promptStringOnce . "editor" "Preferred editor" "nvim" -}}
 {{- $aria2RpcSecret := promptStringOnce . "aria2RpcSecret" "Aria2 RPC secret (rpc-secret)" "1145141919810" -}}
+{{- $extraSshHost := promptStringOnce . "extraSshHost" "额外 SSH 主机别名(Host,留空跳过)" "" -}}
+{{- $extraSshHostName := promptStringOnce . "extraSshHostName" "额外 SSH 主机地址(HostName)" "" -}}
+{{- $extraSshUser := promptStringOnce . "extraSshUser" "额外 SSH 登录用户(User)" "" -}}
 
 [data]
     name = {{ $name | quote }}
     email = {{ $email | quote }}
     editor = {{ $editor | quote }}
     aria2RpcSecret = {{ $aria2RpcSecret | quote }}
+{{- if index . "extraSshHost" }}
+    extraSshHost = {{ $extraSshHost | quote }}
+    extraSshHostName = {{ $extraSshHostName | quote }}
+    extraSshUser = {{ $extraSshUser | quote }}
+{{- end }}
 
 # 编辑命令的配置
 [edit]

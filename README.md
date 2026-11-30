@@ -29,6 +29,9 @@ sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply Cyanix-0721
 | `email` | Git 邮箱 | 无（从 `git config user.email` 读取作为建议） |
 | `editor` | 默认编辑器 | `nvim` |
 | `aria2RpcSecret` | Aria2 RPC 密钥 | `1145141919810`（可回车跳过） |
+| `extraSshHost` | 额外 SSH 主机别名（`Host`） | 无（留空则不生成该 Host 段） |
+| `extraSshHostName` | 该主机的 `HostName` | 无 |
+| `extraSshUser` | 该主机的登录 `User` | 无 |
 
 > 之后需要改值：编辑 `~/.config/chezmoi/chezmoi.toml` 的 `[data]` 部分，再 `chezmoi apply`。
 
@@ -64,7 +67,7 @@ WSL quickstart 默认启用 **Windows OpenSSH agent 转发（win-ssh）**：WSL 
 | `dot_wslconfig` | WSL 资源限制（内存 10GB、6 核、镜像网络） |
 | `dot_condarc` | Conda 镜像源 + 代理 |
 | `dot_aria2/aria2.conf.tmpl` | Aria2 下载器（RPC 密钥由变量注入） |
-| `private_dot_ssh/config.tmpl` | SSH 配置（github 直连，example-host 走代理） |
+| `private_dot_ssh/config.tmpl` | SSH 配置（github 直连；额外主机由变量注入） |
 | `dot_config/fish/` / `powershell/` | Shell 配置（starship、zoxide、fzf、mise、yazi） |
 | `dot_config/mise/config.toml` | 全局 mise 工具声明（`java`、`go`、`betterleaks`）与 `[env]`（导出 `BETTERLEAKS_CONFIG`） |
 | `dot_config/betterleaks/betterleaks.toml` | Betterleaks 密钥扫描器全局配置（继承内嵌默认规则集之上的自定义落点） |

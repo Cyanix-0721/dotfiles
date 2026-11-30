@@ -1,0 +1,15 @@
+Host github.com
+    User git
+    HostName ssh.github.com
+    Port 443
+{{- if index . "extraSshHost" }}
+
+Host {{ index . "extraSshHost" }}
+    HostName {{ index . "extraSshHostName" }}
+    User {{ index . "extraSshUser" }}
+{{- end }}
+
+Host *
+    AddKeysToAgent yes
+    ProxyCommand none
+

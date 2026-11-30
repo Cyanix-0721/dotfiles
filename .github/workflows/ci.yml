@@ -26,7 +26,7 @@ jobs:
           for t in $(git ls-files '*.tmpl'); do
             echo "Rendering $t"
             chezmoi execute-template --init \
-              --override-data '{"name":"CI","email":"ci@example.com","editor":"nvim","aria2RpcSecret":"ci-secret"}' \
+              --override-data '{"name":"CI","email":"ci@example.com","editor":"nvim","aria2RpcSecret":"ci-secret","extraSshHost":"ci-host","extraSshHostName":"ci.example.com","extraSshUser":"ci-user"}' \
               < "$t" > /dev/null
           done
 

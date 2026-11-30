@@ -15,7 +15,7 @@
 
 ```
 .chezmoi.toml.tmpl        init 生成 ~/.config/chezmoi/chezmoi.toml:
-                          定义 [data] 变量(name/email/editor/aria2RpcSecret)
+                          定义 [data] 变量(name/email/editor/aria2RpcSecret/extraSsh*)
                           及 edit/diff/update 行为
 .chezmoiignore            平台条件忽略规则(Go template,按 .chezmoi.os 分支)
 .github/workflows/ci.yml  模板渲染 + ruff + shellcheck + PSScriptAnalyzer
@@ -64,7 +64,8 @@ configs/                  跨端配置模板(.chezmoiignore 排除,不同步 hom
 
 ## 模板须知
 
-- 模板变量**只**来自 `~/.config/chezmoi/chezmoi.toml` 的 `[data]`,共 4 个:`name` / `email` / `editor` / `aria2RpcSecret`。不要硬编码个人值,也不要凭空引入新变量(交互输入的说明见 README「快速开始」变量表)。
+- 模板变量**只**来自 `~/.config/chezmoi/chezmoi.toml` 的 `[data]`,共 7 个:`name` / `email` / `editor` / `aria2RpcSecret` / `extraSshHost` / `extraSshHostName` / `extraSshUser`。不要硬编码个人值,也不要凭空引入新变量(交互输入的说明见 README「快速开始」变量表)。
+- `extraSsh*` 三件套为可选项:init 时留空则不写入 `[data]`,此时 `private_dot_ssh/config.tmpl` 用 `index . "extraSshHost"` 取值以容忍键缺失,只渲染 github 段。填写后才会生成额外 `Host` 段,因此该文件必须保留 `.tmpl` 后缀。
 - 确需新增变量时,需同步修改三处:① `.chezmoi.toml.tmpl` 的 `promptStringOnce`;② CI 中 `--override-data`;③ `README.md` 的变量表。
 - 常用分支:`{{- if eq .chezmoi.os "windows" }}`(如 gitconfig 的 autocrlf / sshCommand)、`"linux"`(如 aria2 run_once 脚本)、`.name` / `.email` 注入。
 - 修改模板后必须 `chezmoi apply` 才会写进主目录;**只改源仓库不生效**。
@@ -72,9 +73,11 @@ configs/                  跨端配置模板(.chezmoiignore 排除,不同步 hom
 
 ```bash
 chezmoi execute-template --init \
-  --override-data '{"name":"CI","email":"ci@example.com","editor":"nvim","aria2RpcSecret":"ci-secret"}' \
+  --override-data '{"name":"CI","email":"ci@example.com","editor":"nvim","aria2RpcSecret":"ci-secret","extraSshHost":"ci-host","extraSshHostName":"ci.example.com","extraSshUser":"ci-user"}' \
   < dot_gitconfig.tmpl
 ```
+
+> 可选项默认留空的模板(`private_dot_ssh/config.tmpl`)除上述参数外,还应额外用「不含 `extraSsh*` 键」的 `--override-data` 渲染一次,验证键缺失时不报错。
 
 ## 机制说明:WSL git SSH 转发(win-ssh)
 
