@@ -647,6 +647,9 @@ rules:
   - DOMAIN-SUFFIX,serv00.com,DIRECT
   - PROCESS-NAME,sub_store_node,订阅更新
 
+  # -------- 端口规则 --------
+  - DST-PORT,22,🌐 本机·本地直连
+
   # -------- DNS 端口劫持 --------
   - DST-PORT,53,🌐 DNS_Hijack
   - DST-PORT,853,DNS连接
