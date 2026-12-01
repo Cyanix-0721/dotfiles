@@ -534,6 +534,12 @@ rule-providers:
     path: ./rule_provider/PayPal.mrs
     url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/paypal.mrs'
 
+  # --- Oracle ---
+  Oracle_域:
+    <<: *Domain
+    path: ./rule_provider/Oracle.mrs
+    url: 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/oracle.mrs'
+
   # --- Tracker ---
   Tracker_域:
     <<: *Domain
@@ -638,9 +644,6 @@ rule-providers:
 # 规则优先级：从上到下依次匹配，命中即停止
 rules:
   # -------- 自定义规则优先 --------
-  - DOMAIN-SUFFIX,oracle.com,DIRECT
-  - DOMAIN-SUFFIX,oraclecloud.com,DIRECT
-  - DOMAIN-SUFFIX,ocp.oraclecloud.com,DIRECT
   - DOMAIN-SUFFIX,serv00.com,DIRECT
   - PROCESS-NAME,sub_store_node,订阅更新
 
@@ -723,6 +726,9 @@ rules:
   - RULE-SET,Nintendo,Steam
   - RULE-SET,GamesGlobal,Steam
 
+  # -------- Oracle --------
+  - RULE-SET,Oracle_域,🌐 本机·本地直连
+
   # -------- 本地网络 --------
   - RULE-SET,Private_域,🌐 本机·本地直连
   - RULE-SET,Private_IP,🌐 本机·本地直连,no-resolve
@@ -734,4 +740,3 @@ rules:
   # -------- 末端兜底 --------
   - MATCH,漏网之鱼
 # —————————
-
