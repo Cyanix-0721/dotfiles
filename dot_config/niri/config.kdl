@@ -399,7 +399,7 @@ window-rule {
 
 // Maximize vscode by default.
 window-rule {
-    match app-id="^(code|antigravity)$"
+    match app-id="^(code)$"
     open-maximized true
 }
 
