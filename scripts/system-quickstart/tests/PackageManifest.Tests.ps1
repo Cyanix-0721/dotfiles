@@ -478,7 +478,10 @@ Describe 'Windows script AST and static safety checks' {
         $raw | Should -Match '-AsSecureString'
         $raw | Should -Match '-replace\s+"\\r\\n\|\\r",\s+"`n"'
         $raw | Should -Not -Match '-replace\s+"\\r\\n(?:\|\\r)?",\s+"\\n"'
-        $raw | Should -Match 'DoNotExpandEnvironmentNames'
+        # User Path 读写已抽到 00-common.ps1 的 Add-UserPathEntry，脚本侧只调用
+        $raw | Should -Match 'Add-UserPathEntry'
+        $commonRaw = Get-Content -LiteralPath $script:Common -Raw
+        $commonRaw | Should -Match 'DoNotExpandEnvironmentNames'
         $raw | Should -Not -Match 'uv\s+tool\s+install\s+copyparty\s+ruff'
 
         # Verify actual runtime CRLF/CR -> LF normalization produces 0x0A, zero 0x0D, and zero literal \n

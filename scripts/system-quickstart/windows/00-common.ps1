@@ -130,6 +130,61 @@ function Invoke-NativeQuiet {
     }
 }
 
+# ===== 用户环境变量 / User environment (registry) =====
+function Add-UserPathEntry {
+    <#
+    .SYNOPSIS
+        幂等地把条目追加到 User Path，已存在则不改注册表。
+    .DESCRIPTION
+        用 DoNotExpandEnvironmentNames 读写，避免把 REG_EXPAND_SZ 里的 %VAR% 展开扁平化。
+        返回是否真正写入。
+    #>
+    param([Parameter(Mandatory = $true)][string]$Entry)
+    $envKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    try {
+        if ($null -eq $envKey) { return $false }
+        $rawUserPath = [string]$envKey.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $entries = @($rawUserPath -split ';' | Where-Object { $_ })
+        if ($entries -contains $Entry) { return $false }
+        $valueKind = if ($rawUserPath -match '%[^%]+%') {
+            [Microsoft.Win32.RegistryValueKind]::ExpandString
+        }
+        else {
+            [Microsoft.Win32.RegistryValueKind]::String
+        }
+        $envKey.SetValue('Path', (($entries + $Entry) -join ';'), $valueKind)
+        return $true
+    }
+    finally {
+        if ($null -ne $envKey) { $envKey.Close() }
+    }
+}
+
+function Set-UserEnvironmentVariable {
+    <#
+    .SYNOPSIS
+        写入 User 作用域环境变量（同时广播 WM_SETTINGCHANGE，新开终端即可读到）。
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Writes a User-scope environment variable; not covered by ShouldProcess')]
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Value
+    )
+    [Environment]::SetEnvironmentVariable($Name, $Value, "User")
+}
+
+function Add-SessionPathEntry {
+    <#
+    .SYNOPSIS
+        把条目前置到当前会话 PATH（幂等），使本次运行后续步骤无需重开终端。
+    #>
+    param([Parameter(Mandatory = $true)][string]$Entry)
+    $entries = @($env:Path -split ';' | Where-Object { $_ })
+    if ($entries -contains $Entry) { return $false }
+    $env:Path = "$Entry;$($env:Path)"
+    return $true
+}
+
 # ===== 可观测性 / Observability =====
 # 记录失败的安装项，供脚本末尾汇总并决定退出码。
 $Script:Failures = New-Object System.Collections.Generic.List[string]

@@ -232,6 +232,46 @@ else {
     Write-Warn "pnpm 不可用，跳过 DSH 安装 / pnpm unavailable, skipping DSH installation"
 }
 
+# 2.2 npm 全局目录（可选持久化到用户环境变量；默认否）
+# npm global prefix (optional User-scope persistence; default No)
+# 日常使用由 powershell profile 的 $env:npm_config_prefix 提供（进程级，覆盖 PowerShell）；
+# 只有需要 cmd / IDE 等非 PowerShell 终端也生效时才落注册表，故默认否。
+# The PowerShell profile already sets $env:npm_config_prefix for interactive sessions; persisting it to
+# the User environment matters only for cmd / IDE / other non-PowerShell terminals, hence default No.
+Write-Step "npm 全局目录持久化 / Persist npm global prefix"
+$npmGlobalPrefix = if ([string]::IsNullOrWhiteSpace($env:npm_config_prefix)) {
+    # 与 profile.ps1 的 npm global prefix 段保持同一路径
+    Join-Path $HOME '.npm-global'
+}
+else {
+    $env:npm_config_prefix
+}
+if (Confirm-YesNo -Prompt "是否把 npm_config_prefix=$npmGlobalPrefix 写入用户环境变量（含 User Path）？(y/N) / Persist npm_config_prefix to the User environment (incl. User Path)? (y/N)") {
+    if (Test-DryRun) {
+        Write-Note "[dry-run] 将写入用户环境变量 npm_config_prefix=$npmGlobalPrefix 并追加到 User Path / would configure User npm_config_prefix and Path"
+    }
+    else {
+        if (-not (Test-Path -LiteralPath $npmGlobalPrefix)) {
+            New-Item -ItemType Directory -Path $npmGlobalPrefix -Force | Out-Null
+        }
+        $pathChanged = Add-UserPathEntry -Entry $npmGlobalPrefix
+        Set-UserEnvironmentVariable -Name 'npm_config_prefix' -Value $npmGlobalPrefix
+
+        # 当前会话立即生效，后续步骤与同窗口验证无需重开终端
+        $env:npm_config_prefix = $npmGlobalPrefix
+        $null = Add-SessionPathEntry -Entry $npmGlobalPrefix
+        if ($pathChanged) {
+            Write-Ok "npm_config_prefix = $npmGlobalPrefix（已追加到 User Path）/ npm_config_prefix set and User Path updated"
+        }
+        else {
+            Write-Ok "npm_config_prefix = $npmGlobalPrefix（User Path 已包含该路径）/ npm_config_prefix set (User Path already contains it)"
+        }
+    }
+}
+else {
+    Write-Note "跳过持久化，继续使用 profile.ps1 的进程级 npm_config_prefix / Skipped; the profile.ps1 process-level npm_config_prefix stays in effect"
+}
+
 # 3. Python 包管理器 (可选一个或都安装，默认 uv / Optional, can install one or both, default uv)
 Write-Step "Python 包管理器 / Python Package Manager (Optional)"
 Write-Note "可以选择安装 uv、miniconda3 或两者都装 / Can install uv, miniconda3, or both"
@@ -447,43 +487,14 @@ if ($Script:AutoYes) {
             (Join-Path $androidSdk "platform-tools")
             (Join-Path $androidSdk "cmdline-tools\latest\bin")
         )
-        # 通过注册表 DoNotExpandEnvironmentNames 读写 User Path，避免把 REG_EXPAND_SZ 里的 %VAR% 展开扁平化
-        $envKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
-        try {
-            if ($null -ne $envKey) {
-                $rawUserPath = [string]$envKey.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-                $userPathEntries = @($rawUserPath -split ';' | Where-Object { $_ })
-                $pathChanged = $false
-                foreach ($entry in $androidSdkPaths) {
-                    if ($userPathEntries -notcontains $entry) {
-                        $userPathEntries += $entry
-                        $pathChanged = $true
-                    }
-                }
-                if ($pathChanged) {
-                    $valueKind = if ($rawUserPath -match '%[^%]+%') {
-                        [Microsoft.Win32.RegistryValueKind]::ExpandString
-                    }
-                    else {
-                        [Microsoft.Win32.RegistryValueKind]::String
-                    }
-                    $envKey.SetValue('Path', ($userPathEntries -join ';'), $valueKind)
-                }
-            }
+        foreach ($entry in $androidSdkPaths) {
+            $null = Add-UserPathEntry -Entry $entry
         }
-        finally {
-            if ($null -ne $envKey) { $envKey.Close() }
-        }
-        # 通过 SetEnvironmentVariable 写入 ANDROID_HOME 同时触发 WM_SETTINGCHANGE 广播
-        [Environment]::SetEnvironmentVariable("ANDROID_HOME", $androidSdk, "User")
+        Set-UserEnvironmentVariable -Name 'ANDROID_HOME' -Value $androidSdk
 
         # 当前会话也立即生效（后续步骤、同窗口验证不必新开终端）
-        $sessionPathEntries = @($env:Path -split ';' | Where-Object { $_ })
         foreach ($entry in $androidSdkPaths) {
-            if ($sessionPathEntries -notcontains $entry) {
-                $env:Path = "$entry;$($env:Path)"
-                $sessionPathEntries = @($entry) + $sessionPathEntries
-            }
+            $null = Add-SessionPathEntry -Entry $entry
         }
         $env:ANDROID_HOME = $androidSdk
         Write-Ok "ANDROID_HOME = $androidSdk（adb / fastboot / sdkmanager 已全局可用）"
