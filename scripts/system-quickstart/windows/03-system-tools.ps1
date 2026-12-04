@@ -47,6 +47,32 @@ Write-Header "文件管理器 / File Managers"
 
 Install-ScoopPackages (Get-PackageSection 'sys.fileMgr')
 
+# Arke（Windows 文件管理器）来自第三方 bucket，先确保 bucket 存在
+$arkeBucketOk = $true
+if (Test-ScoopBucket -Name 'arke') {
+    Write-Ok "Bucket 'arke' 已添加 / Bucket 'arke' already added"
+}
+elseif (Test-DryRun) {
+    Write-Note "[dry-run] 将添加 bucket: arke / would add bucket: arke"
+}
+else {
+    Write-Step "添加 bucket: arke / Adding bucket: arke"
+    $global:LASTEXITCODE = 0
+    & scoop @('bucket', 'add', 'arke', 'https://github.com/Koimsurai/scoop-bucket')
+    if ($LASTEXITCODE -eq 0) {
+        Write-Ok "Bucket 'arke' 添加成功 / Bucket 'arke' added successfully"
+    }
+    else {
+        Write-Err "Bucket 'arke' 添加失败（退出码 $LASTEXITCODE）/ Failed to add bucket 'arke' (exit $LASTEXITCODE)"
+        Add-Failure "scoop bucket arke"
+        $arkeBucketOk = $false
+    }
+}
+
+if ($arkeBucketOk) {
+    Install-ScoopPackages (Get-PackageSection 'sys.arke')
+}
+
 # 压缩工具
 Write-Header "压缩工具 / Compression Tools"
 

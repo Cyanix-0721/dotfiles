@@ -186,6 +186,12 @@
                 @{ Name = 'yazi'; Desc = 'Yazi (终端文件管理器 / Terminal file manager)'; Global = $false; PostNote = @('提示：Yazi 会自动安装以下依赖：imagemagick, poppler, resvg / Note: Yazi auto-installs deps: imagemagick, poppler, resvg') }
             )
         }
+        'sys.arke' = @{
+            Installer = 'scoop'
+            Packages  = @(
+                @{ Name = 'arke/arke'; Desc = 'Arke (Windows 文件管理器，不卡顿 / File explorer that never freezes)'; Global = $false; PostNote = @('配置保存在 %APPDATA%\Arke；更新：scoop update arke / Settings in %APPDATA%\Arke; update: scoop update arke') }
+            )
+        }
         'sys.compression' = @{
             Installer = 'scoop'
             Packages  = @(
