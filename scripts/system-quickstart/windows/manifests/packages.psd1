@@ -177,7 +177,6 @@
             Installer = 'scoop'
             Packages  = @(
                 @{ Name = 'fastfetch'; Desc = 'fastfetch (系统信息显示 / System information display)'; Global = $false }
-                @{ Name = 'trafficmonitor'; Desc = 'TrafficMonitor (网速监控悬浮窗 / Network traffic monitor)'; Global = $false }
             )
         }
         'sys.fileMgr' = @{
