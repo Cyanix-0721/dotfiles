@@ -215,7 +215,6 @@
                 @{ Name = 'msiafterburner'; Desc = 'MSI Afterburner (GPU 超频与监控 / GPU overclocking and monitoring)'; Global = $false }
                 @{ Name = 'rtss'; Desc = 'RivaTuner Statistics Server (OSD & FPS 限制 / OSD & FPS limiter)'; Global = $false }
                 @{ Name = 'ddu'; Desc = 'Display Driver Uninstaller (显卡驱动清理工具 / GPU driver cleaner)'; Global = $false }
-                @{ Name = 'quicklook'; Desc = 'QuickLook (空格键快速预览文件 / File preview with spacebar)'; Global = $false }
                 @{ Name = 'geekuninstaller'; Desc = 'Geek Uninstaller (强力卸载工具 / Thorough uninstaller)'; Global = $false }
                 @{ Name = 'nircmd'; Desc = 'NirCmd (命令行小工具集合 / Command-line utility collection)'; Global = $false }
             )
