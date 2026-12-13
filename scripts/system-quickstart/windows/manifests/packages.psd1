@@ -305,7 +305,6 @@
             Installer = 'scoop'
             Packages  = @(
                 @{ Name = 'qbittorrent-enhanced'; Desc = 'qBittorrent Enhanced (BT 下载 / BT download)'; Global = $false }
-                @{ Name = 'rayburst'; Desc = 'Rayburst (全能下载管理器 / Full-featured download manager)'; Global = $false }
             )
         }
         'ess.multimedia' = @{
