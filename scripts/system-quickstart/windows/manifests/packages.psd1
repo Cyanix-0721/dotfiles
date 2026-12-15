@@ -1,4 +1,4 @@
-# 包清单数据文件 / Package manifest data
+﻿# 包清单数据文件 / Package manifest data
 # 供 windows 脚本经 Get-PackageSection 读取；纯数据，无逻辑。
 # Each section: @{ Installer = 'scoop'|'winget'; Packages = @( <entry>, ... ) }
 #   scoop  entry: @{ Name='<pkg>'; Desc='...'; [Global=$true]; [Default=$false]; [PostNote=@(...)]; [AlreadyNote=@(...)] }
