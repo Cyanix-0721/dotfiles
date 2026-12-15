@@ -1,6 +1,7 @@
 [tools]
 java = "temurin-17"
 go = "1.27"
+rust = "stable"
 # betterleaks 2.x 仅发布预发布版;必须写完整版本号
 # 注意:`2.0` / `latest` 均无法解析到 2.x(latest 会退回 1.8.1),不要改写成模糊范围
 # betterleaks 2.x is prerelease-only; the full version string is required.
