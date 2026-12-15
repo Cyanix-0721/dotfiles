@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env pwsh
+#!/usr/bin/env pwsh
 
 <#
 .SYNOPSIS
@@ -125,6 +125,35 @@ if (Get-Command mise -ErrorAction SilentlyContinue) {
 }
 else {
     Write-Warn "mise 不可用,跳过按全局配置安装 / mise unavailable, skipping install from global mise config"
+}
+
+# 1.3 Rust 交叉编译工具链（PixFold 的 rust/pixfold-core 用）
+# Rust cross-compile toolchain for PixFold's rust/pixfold-core.
+# rust 本体由上面的 `mise install` 按全局配置（rust = "stable"）装；
+# 这里补它不管的两样：GNU host toolchain（本机无 MSVC 链接器）及其两个 Android target，
+# 以及该 toolchain 的 host 链接器（scoop 的 mingw-winlibs-ucrt）。
+Write-Step "Rust 交叉编译工具链 / Rust cross-compile toolchain"
+Install-ScoopPackages (Get-PackageSection 'dev.rust')
+
+if (Get-Command rustup -ErrorAction SilentlyContinue) {
+    if (Test-DryRun) {
+        Write-Note "[dry-run] 将执行 / would run: rustup toolchain install stable-x86_64-pc-windows-gnu; rustup default stable-x86_64-pc-windows-gnu; rustup target add aarch64-linux-android x86_64-linux-android --toolchain stable-x86_64-pc-windows-gnu"
+    }
+    else {
+        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('toolchain', 'install', 'stable-x86_64-pc-windows-gnu')
+        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('default', 'stable-x86_64-pc-windows-gnu')
+        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('target', 'add', 'aarch64-linux-android', 'x86_64-linux-android', '--toolchain', 'stable-x86_64-pc-windows-gnu')
+        if ($LASTEXITCODE -eq 0) {
+            Write-Ok "Rust GNU host toolchain 与 Android targets 已就绪 / Rust GNU host toolchain and Android targets ready"
+        }
+        else {
+            Write-Err "Rust 交叉编译工具链安装失败 / Rust cross-compile toolchain setup failed"
+            Add-Failure "rustup toolchain/targets"
+        }
+    }
+}
+else {
+    Write-Warn "rustup 不可用，跳过 Rust 交叉编译工具链 / rustup unavailable, skipping Rust cross-compile toolchain"
 }
 
 # 1.5 Node.js 最新 LTS（默认安装并设为全局默认）

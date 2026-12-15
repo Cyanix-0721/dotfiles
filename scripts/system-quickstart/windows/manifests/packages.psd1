@@ -1,4 +1,4 @@
-﻿# 包清单数据文件 / Package manifest data
+# 包清单数据文件 / Package manifest data
 # 供 windows 脚本经 Get-PackageSection 读取；纯数据，无逻辑。
 # Each section: @{ Installer = 'scoop'|'winget'; Packages = @( <entry>, ... ) }
 #   scoop  entry: @{ Name='<pkg>'; Desc='...'; [Global=$true]; [Default=$false]; [PostNote=@(...)]; [AlreadyNote=@(...)] }
@@ -121,6 +121,12 @@
             Packages  = @(
                 @{ Name = 'jq'; Desc = 'jq (JSON 处理器 / JSON processor)'; Global = $false }
                 @{ Name = 'pandoc'; Desc = 'Pandoc (文档转换器 / Document converter)'; Global = $true }
+            )
+        }
+        'dev.rust' = @{
+            Installer = 'scoop'
+            Packages  = @(
+                @{ Name = 'mingw-winlibs-ucrt'; Desc = 'MinGW-w64 UCRT（Rust GNU host toolchain 的链接器——本机没有 MSVC 链接器 / linker for the Rust GNU host toolchain）'; Global = $false }
             )
         }
         'dev.ai' = @{
