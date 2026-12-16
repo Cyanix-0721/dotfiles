@@ -261,15 +261,11 @@ else {
     Write-Warn "pnpm 不可用，跳过 DSH 安装 / pnpm unavailable, skipping DSH installation"
 }
 
-# 2.2 npm 全局目录（可选持久化到用户环境变量；默认否）
-# npm global prefix (optional User-scope persistence; default No)
-# 日常使用由 powershell profile 的 $env:npm_config_prefix 提供（进程级，覆盖 PowerShell）；
-# 只有需要 cmd / IDE 等非 PowerShell 终端也生效时才落注册表，故默认否。
-# The PowerShell profile already sets $env:npm_config_prefix for interactive sessions; persisting it to
-# the User environment matters only for cmd / IDE / other non-PowerShell terminals, hence default No.
+# 2.2 npm 全局目录（User 级环境变量）
+# npm global prefix (User-scope environment variable)
+# 写入 User 级 npm_config_prefix 与 User Path；PowerShell / cmd / IDE 均生效。
 Write-Step "npm 全局目录持久化 / Persist npm global prefix"
 $npmGlobalPrefix = if ([string]::IsNullOrWhiteSpace($env:npm_config_prefix)) {
-    # 与 profile.ps1 的 npm global prefix 段保持同一路径
     Join-Path $HOME '.npm-global'
 }
 else {
@@ -298,7 +294,7 @@ if (Confirm-YesNo -Prompt "是否把 npm_config_prefix=$npmGlobalPrefix 写入�
     }
 }
 else {
-    Write-Note "跳过持久化，继续使用 profile.ps1 的进程级 npm_config_prefix / Skipped; the profile.ps1 process-level npm_config_prefix stays in effect"
+    Write-Note "跳过 npm 全局目录持久化，未写入 User 环境变量 / Skipped; npm_config_prefix not persisted to the User environment"
 }
 
 # 3. Python 包管理器 (可选一个或都安装，默认 uv / Optional, can install one or both, default uv)

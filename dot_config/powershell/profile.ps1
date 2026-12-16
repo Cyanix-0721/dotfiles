@@ -264,16 +264,3 @@ if (Get-Command fnm -ErrorAction SilentlyContinue) {
     fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression
 }
 #endregion
-
-#region npm global prefix（fnm 下跨 Node 版本共享全局包）
-# fnm 把 npm 全局 prefix 绑在当前 Node 版本的安装目录，切换大版本后已装的全局包会消失。
-# 固定到 ~/.npm-global，所有 Node 版本共用一份；用环境变量而非 .npmrc，
-# 避免 .npmrc 的 authToken 进仓库、也避免 chezmoi 接管后与 npm 自身写入打架。
-$npmGlobalPrefix = Join-Path $HOME '.npm-global'
-$env:npm_config_prefix = $npmGlobalPrefix
-# npm -g 装的命令（dsh 等）落在 prefix 根目录（Windows 下不加 \bin），须在 PATH 里才解析得到；
-# 幂等追加，避免每次重载 profile 重复写入
-if ($env:Path -notlike "*$npmGlobalPrefix*") {
-    $env:Path = "$npmGlobalPrefix;$env:Path"
-}
-#endregion
