@@ -2,11 +2,11 @@
 java = "temurin-17"
 go = "1.27"
 rust = "stable"
-# betterleaks 2.x 仅发布预发布版;必须写完整版本号
-# 注意:`2.0` / `latest` 均无法解析到 2.x(latest 会退回 1.8.1),不要改写成模糊范围
-# betterleaks 2.x is prerelease-only; the full version string is required.
-# `2.0` / `latest` do NOT resolve to 2.x (`latest` falls back to 1.8.1) -- do not loosen this.
-betterleaks = "2.0.0-rc.15"
+# 固定完整版本号,不用 latest:2.x 曾仅发布预发布版(latest 退回 1.8.1),
+# 且 mise 的 minimum_release_age 会隐藏刚发布的版本(实测 latest 仍解析到 1.10.1)
+# Pin a full version; `latest` resolved to 1.10.1 (2.0.2 hidden by minimum_release_age,
+# and 2.x was prerelease-only before).
+betterleaks = "2.0.2"
 
 [env]
 # betterleaks 不会自动发现 XDG 路径或工程内 .betterleaks.toml,必须显式指向配置文件。
