@@ -54,7 +54,7 @@ function Get-PackageManifest {
 function Get-PackageSection {
     <#
     .SYNOPSIS
-        按分组 Id 取出该组包，转为 Install-ScoopPackages / Install-WingetApps 需要的
+        按分组 Id 取出该组包，转为 Install-Packages 需要的
         有序字典（scoop 用 Name 作键，winget 用 Id 作键）。顺序与清单一致。
     #>
     param([Parameter(Mandatory = $true)][string]$Id)
@@ -418,6 +418,7 @@ function Install-ScoopPackage {
         [Parameter(Mandatory = $true)][string]$Name,
         [string]$Desc = $Name,
         [switch]$AsGlobal,
+        [switch]$Force,        # 跳过询问直接安装（用于已确认的批量安装）
         [switch]$DefaultYes,   # $true：默认安装（回车=装）；$false：默认跳过（回车=不装）
         [string[]]$PostNote,
         [string[]]$AlreadyNote
@@ -429,13 +430,15 @@ function Install-ScoopPackage {
         return
     }
 
-    $prompt = if ($DefaultYes) {
-        "是否安装 $Desc？(Y/n) / Install $Desc? (Y/n)"
+    if (-not $Force) {
+        $prompt = if ($DefaultYes) {
+            "是否安装 $Desc？(Y/n) / Install $Desc? (Y/n)"
+        }
+        else {
+            "是否安装 $Desc？(y/N) / Install $Desc? (y/N)"
+        }
+        if (-not (Confirm-YesNo -Prompt $prompt -DefaultYes:$DefaultYes)) { return }
     }
-    else {
-        "是否安装 $Desc？(y/N) / Install $Desc? (y/N)"
-    }
-    if (-not (Confirm-YesNo -Prompt $prompt -DefaultYes:$DefaultYes)) { return }
 
     if (Test-DryRun) { Write-Note ("[dry-run] 将安装 $Name / would install $Name"); return }
     $scoopArgs = if ($AsGlobal) { @('install', $Name, '--global') } else { @('install', $Name) }
@@ -462,20 +465,6 @@ function Install-ScoopPackage {
             Write-Err "$Name 安装失败（退出码 $installExit）/ $Name installation failed (exit $installExit)"
             Add-Failure $Name
         }
-    }
-}
-
-function Install-ScoopPackages {
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Batch install helper; plural noun is intentional')]
-    param(
-        [Parameter(Mandatory = $true)][System.Collections.IDictionary]$Packages
-    )
-    foreach ($entry in $Packages.GetEnumerator()) {
-        $info = $entry.Value
-        $desc = if ([string]::IsNullOrWhiteSpace([string]$info.Desc)) { $entry.Key } else { $info.Desc }
-        # 未显式指定 Default 时默认推荐安装（$true）；只有显式写 $false 才表示可选
-        $defaultYes = if ($info.ContainsKey('Default')) { [bool]$info.Default } else { $true }
-        Install-ScoopPackage -Name $entry.Key -Desc $desc -AsGlobal:([bool]$info.Global) -DefaultYes:$defaultYes -PostNote $info.PostNote -AlreadyNote $info.AlreadyNote
     }
 }
 
@@ -548,22 +537,29 @@ function Install-WingetApp {
     }
 }
 
-function Install-WingetApps {
+# ===== 批量安装（按 -Installer 分派 scoop / winget）=====
+function Install-Packages {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Batch install helper; plural noun is intentional')]
     param(
-        [Parameter(Mandatory = $true)][System.Collections.IDictionary]$Apps,
+        [Parameter(Mandatory = $true)][ValidateSet('scoop', 'winget')][string]$Installer,
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary]$Packages,
         [switch]$Force
     )
-    foreach ($entry in $Apps.GetEnumerator()) {
+    foreach ($entry in $Packages.GetEnumerator()) {
         $info = $entry.Value
         $desc = if ([string]::IsNullOrWhiteSpace([string]$info.Desc)) { $entry.Key } else { $info.Desc }
         # 未显式指定 Default 时默认推荐安装（$true）；只有显式写 $false 才表示可选
         $defaultYes = if ($info.ContainsKey('Default')) { [bool]$info.Default } else { $true }
-        if ($info.InstallArgs) {
-            Install-WingetApp -Id $entry.Key -Desc $desc -InstallArgs $info.InstallArgs -Force:$Force -DefaultYes:$defaultYes
+        if ($Installer -eq 'winget') {
+            if ($info.InstallArgs) {
+                Install-WingetApp -Id $entry.Key -Desc $desc -InstallArgs $info.InstallArgs -Force:$Force -DefaultYes:$defaultYes
+            }
+            else {
+                Install-WingetApp -Id $entry.Key -Desc $desc -Force:$Force -DefaultYes:$defaultYes
+            }
         }
         else {
-            Install-WingetApp -Id $entry.Key -Desc $desc -Force:$Force -DefaultYes:$defaultYes
+            Install-ScoopPackage -Name $entry.Key -Desc $desc -AsGlobal:([bool]$info.Global) -Force:$Force -DefaultYes:$defaultYes -PostNote $info.PostNote -AlreadyNote $info.AlreadyNote
         }
     }
 }

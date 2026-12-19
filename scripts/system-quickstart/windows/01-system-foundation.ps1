@@ -414,7 +414,7 @@ if (Confirm-YesNo -Prompt "是否安装 Visual C++ 2005-2022 运行库？(Y/n) /
     else {
         Write-Step "正在安装 Visual C++ 运行库... / Installing Visual C++ Redistributables..."
         $failuresBefore = Get-FailureCount
-        Install-WingetApps (Get-PackageSection 'foundation.vcredist') -Force
+        Install-Packages -Installer winget -Packages (Get-PackageSection 'foundation.vcredist') -Force
         if (-not (Test-DryRun) -and (Get-FailureCount) -eq $failuresBefore) {
             Write-Ok "Visual C++ 运行库安装完成 / Visual C++ Redistributables installation completed"
         }
@@ -428,7 +428,7 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     Write-Warn "winget 未安装，跳过 WebView2 安装 / winget not installed, skipping WebView2 installation"
 }
 else {
-    Install-WingetApps (Get-PackageSection 'foundation.webview2')
+    Install-Packages -Installer winget -Packages (Get-PackageSection 'foundation.webview2')
 }
 
 # 安装 Chezmoi 配置管理工具

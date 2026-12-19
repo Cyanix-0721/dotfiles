@@ -72,22 +72,22 @@ $scoopRoot = if (-not [string]::IsNullOrWhiteSpace($env:SCOOP)) { $env:SCOOP } e
 # 编辑器和 IDE
 Write-Header "编辑器 / Editors and IDEs"
 
-Install-ScoopPackages (Get-PackageSection 'dev.editors')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.editors')
 
 # Git 工具
 Write-Header "Git 工具 / Git Tools"
 
-Install-ScoopPackages (Get-PackageSection 'dev.gitTools')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.gitTools')
 
 # Shell 脚本工具
 Write-Header "Shell 脚本工具 / Shell Script Tools"
 
-Install-ScoopPackages (Get-PackageSection 'dev.shellTools')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.shellTools')
 
 # SVN 客户端
 Write-Header "SVN 客户端 / SVN Clients"
 
-Install-ScoopPackages (Get-PackageSection 'dev.svnTools')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.svnTools')
 
 
 # 环境管理
@@ -95,7 +95,7 @@ Write-Header "环境管理 / Environment Management"
 
 # 1. 版本管理器 (必装 / Required)
 Write-Step "版本管理器 / Version Manager (Required)"
-Install-ScoopPackages (Get-PackageSection 'dev.versionManager')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.versionManager')
 
 # 1.2 按全局 mise 配置安装全部声明工具
 # Install all tools declared in the global mise config.
@@ -133,7 +133,7 @@ else {
 # 这里补它不管的两样：GNU host toolchain（本机无 MSVC 链接器）及其两个 Android target，
 # 以及该 toolchain 的 host 链接器（scoop 的 mingw-winlibs-ucrt）。
 Write-Step "Rust 交叉编译工具链 / Rust cross-compile toolchain"
-Install-ScoopPackages (Get-PackageSection 'dev.rust')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.rust')
 
 if (Get-Command rustup -ErrorAction SilentlyContinue) {
     if (Test-DryRun) {
@@ -205,7 +205,7 @@ else {
 # 2. Node 包管理器（pnpm，独立二进制；运行 JS 项目仍需 Node）
 # Node package manager (pnpm, standalone binary; running JS projects still needs Node)
 Write-Step "Node 包管理器 / Node Package Manager (pnpm)"
-Install-ScoopPackages (Get-PackageSection 'dev.nodePkg')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.nodePkg')
 
 # 2.1 DSH（DeepSeek Harness）CLI 与 TUI（pnpm 全局安装，需 Node 运行）
 # DSH (DeepSeek Harness) CLI & TUI (installed globally via pnpm; needs Node to run)
@@ -301,7 +301,7 @@ else {
 Write-Step "Python 包管理器 / Python Package Manager (Optional)"
 Write-Note "可以选择安装 uv、miniconda3 或两者都装 / Can install uv, miniconda3, or both"
 
-Install-ScoopPackages (Get-PackageSection 'dev.pythonPkg')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.pythonPkg')
 
 # uv 工具 (copyparty, ruff / uv tools)
 if (Get-Command uv -ErrorAction SilentlyContinue) {
@@ -408,17 +408,17 @@ else {
 # API 开发工具
 Write-Header "API 开发工具 / API Development Tools"
 
-Install-ScoopPackages (Get-PackageSection 'dev.api')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.api')
 
 # 数据库工具
 Write-Header "数据库工具 / Database Tools"
 
-Install-ScoopPackages (Get-PackageSection 'dev.db')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.db')
 
 # 其他开发工具
 Write-Header "其他开发工具 / Other Development Tools"
 
-Install-ScoopPackages (Get-PackageSection 'dev.misc')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.misc')
 
 # Android 工具 / Android tools
 Write-Header "Android 工具 / Android Tools"
@@ -441,7 +441,7 @@ if ($Script:AutoYes) {
             PostNote = @("仅用于引导 SDK，本步骤结束后会自动卸载 / bootstrap only, removed at the end of this step")
         }
     }
-    Install-ScoopPackages $androidTools
+    Install-Packages -Installer scoop -Packages $androidTools
 
     # Android Studio 不设环境变量、无人值守时也不装组件；仅当 SDK 根尚无 sdkmanager 时才用 android-clt 引导
     if ($needBootstrapClt) {
@@ -540,13 +540,23 @@ else {
             )
         }
     }
-    Install-ScoopPackages $androidTools
+    Install-Packages -Installer scoop -Packages $androidTools
 }
 
 # AI 开发工具
 Write-Header "AI 开发工具 / AI Development Tools"
 
-Install-ScoopPackages (Get-PackageSection 'dev.ai')
+Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.ai')
+
+# AI 桌面端（Gemini / ChatGPT，均为 winget 官方包）
+Write-Header "AI 桌面端 / AI Desktop Apps"
+
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Write-Warn "winget 未安装，跳过 AI 桌面端安装 / winget not installed, skipping AI desktop apps installation"
+}
+else {
+    Install-Packages -Installer winget -Packages (Get-PackageSection 'dev.aiDesktop')
+}
 
 # WSL2 + Debian
 Write-Header "WSL2 / Debian 安装 / WSL2 / Debian setup"
