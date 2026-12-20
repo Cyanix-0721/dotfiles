@@ -10,6 +10,33 @@ $ErrorActionPreference = "Stop"
 $source = Join-Path "{{ $wt }}" "dot_config/powershell/profile.ps1"
 $target = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell\profile.ps1'
 
+# 禁用 scoop 的 AllUsers profile（$PSHOME\profile.ps1 / Microsoft.PowerShell_profile.ps1 /
+# Microsoft.VSCode_profile.ps1，persist 硬链）里 conda init 留下的启动 hook：它每次启动都要
+# 各跑一遍 conda.exe shell.powershell hook（约 1s），绕过 profile.ps1 里的 conda 懒加载。
+# 换成一行标记注释后幂等；新机器跑一次 chezmoi apply 即可，不需要手改。
+$allUsersDirs = @()
+$pwshCommand = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($pwshCommand) { $allUsersDirs += Split-Path -Parent $pwshCommand.Source }
+foreach ($root in @($env:SCOOP, (Join-Path $env:USERPROFILE 'scoop'))) {
+    if ($root) {
+        $allUsersDirs += Join-Path $root 'apps\pwsh\current'
+        $allUsersDirs += Join-Path $root 'persist\pwsh'
+    }
+}
+foreach ($dir in ($allUsersDirs | Where-Object { $_ } | Select-Object -Unique)) {
+    if (-not (Test-Path -LiteralPath $dir)) { continue }
+    foreach ($name in @('profile.ps1', 'Microsoft.PowerShell_profile.ps1', 'Microsoft.VSCode_profile.ps1')) {
+        $file = Join-Path $dir $name
+        if (-not (Test-Path -LiteralPath $file)) { continue }
+        $text = [System.IO.File]::ReadAllText($file)
+        if ($text -match 'conda initialize' -and $text -match 'shell\.powershell') {
+            $comment = "# conda init hook disabled by chezmoi: it ran conda.exe on every pwsh startup.`n# conda is lazily initialized by the PowerShell profile.`n"
+            [System.IO.File]::WriteAllText($file, $comment, [System.Text.UTF8Encoding]::new($false))
+            Write-Host "Disabled conda init hook in: $file"
+        }
+    }
+}
+
 if (-not (Test-Path $source)) {
     Write-Warning "Source file not found: $source"
     exit 0
