@@ -162,6 +162,15 @@
                     )
                 }
                 @{ Name = 'codex'; Desc = 'OpenAI Codex CLI (AI 编程助手 / AI coding agent)'; Global = $false }
+                @{ Name = 'antigravity'; Desc = 'Antigravity (Google 的 agent 编排平台 / Google agent orchestration platform)'; Global = $false }
+                @{ Name = 'antigravity-cli'; Desc = 'antigravity-cli (Antigravity 终端优先 CLI，亦提供 agy 别名 / Terminal-first CLI for Antigravity agents, also exposed as agy)'; Global = $false }
+            )
+        }
+        'dev.aiDesktop' = @{
+            Installer = 'winget'
+            Packages  = @(
+                @{ Id = 'Google.GeminiDesktop'; Desc = 'Gemini 桌面端 (Google 原生 AI 助手 / Google native AI assistant for Windows)'; InstallArgs = @('--exact', '--silent') }
+                @{ Id = 'OpenAI.ChatGPT'; Desc = 'ChatGPT 桌面端 (OpenAI 官方 Windows 应用，含 Codex 编程智能体 / OpenAI official Windows app with Codex coding agent)'; InstallArgs = @('--exact', '--silent') }
             )
         }
 

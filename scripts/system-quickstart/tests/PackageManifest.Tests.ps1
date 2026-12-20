@@ -300,33 +300,52 @@ Describe 'Install helpers with Get-PackageSection (dry-run & exit handling)' {
         $Script:Failures.Clear()
     }
 
-    It 'Install-ScoopPackages accepts Get-PackageSection directly in dry-run' {
+    It 'Install-Packages -Installer scoop accepts Get-PackageSection directly in dry-run' {
         Mock Test-ScoopInstalled { $false }
         Mock Confirm-Install { 'Y' }
         Mock Write-Note {}
 
         $section = Get-PackageSection 'dev.editors'
-        { Install-ScoopPackages $section } | Should -Not -Throw
+        { Install-Packages -Installer scoop -Packages $section } | Should -Not -Throw
         Should -Invoke Write-Note -Times $section.Count -ParameterFilter { $Message.StartsWith('[dry-run]') }
     }
 
-    It 'Install-WingetApps accepts Get-PackageSection directly in dry-run' {
+    It 'Install-Packages -Installer winget accepts Get-PackageSection directly in dry-run' {
         Mock Test-WingetInstalled { $false }
         Mock Write-Note {}
 
         $section = Get-PackageSection 'foundation.webview2'
-        { Install-WingetApps $section -Force } | Should -Not -Throw
+        { Install-Packages -Installer winget -Packages $section -Force } | Should -Not -Throw
         Should -Invoke Write-Note -Times $section.Count -ParameterFilter { $Message.StartsWith('[dry-run]') }
     }
 
-    It 'Install-WingetApps skips ess.games under $Script:AutoYes without -Force' {
+    It 'Install-Packages -Installer winget skips ess.games under $Script:AutoYes without -Force' {
         $Script:AutoYes = $true
         Mock Test-WingetInstalled { $false }
         Mock Write-Note {}
 
         $section = Get-PackageSection 'ess.games'
-        { Install-WingetApps $section } | Should -Not -Throw
+        { Install-Packages -Installer winget -Packages $section } | Should -Not -Throw
         Should -Invoke Write-Note -Times 0 -ParameterFilter { $Message.StartsWith('[dry-run]') }
+    }
+
+    It 'Install-Packages rejects an installer other than scoop/winget' {
+        $section = Get-PackageSection 'dev.editors'
+        { Install-Packages -Installer chocolatey -Packages $section } | Should -Throw
+    }
+
+    It 'Install-Packages -Installer scoop -Force skips confirmation prompt' {
+        $Script:DryRun = $false
+        Mock Test-ScoopInstalled { $false }
+        Mock Confirm-YesNo { throw 'Confirm-YesNo should not be called with -Force' }
+        function scoop { $global:LASTEXITCODE = 0 }
+        try {
+            { Install-Packages -Installer scoop -Packages ([ordered]@{ 'fake-pkg' = @{ Desc = 'Fake Pkg' } }) -Force } | Should -Not -Throw
+            Should -Invoke Confirm-YesNo -Times 0
+        }
+        finally {
+            Remove-Item -Path Function:\scoop -ErrorAction SilentlyContinue
+        }
     }
 
     It 'Install-WingetApp treats exit code 3010 as reboot warning, not failure' {
@@ -399,7 +418,7 @@ Describe 'Windows script AST and static safety checks' {
         $badCalls | Should -BeNullOrEmpty
     }
 
-    It 'uses valid section IDs matching Install-ScoopPackages / Install-WingetApps' {
+    It 'uses valid section IDs matching Install-Packages -Installer' {
         $manifest = Get-PackageManifest
         $scripts = Get-ChildItem -Path (Join-Path $script:WindowsDir '0[1-4]-*.ps1')
         $matchedCalls = 0
@@ -412,7 +431,7 @@ Describe 'Windows script AST and static safety checks' {
             $installCalls = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.CommandAst] -and
-                $node.GetCommandName() -in @('Install-ScoopPackages', 'Install-WingetApps')
+                $node.GetCommandName() -eq 'Install-Packages'
             }, $true)
 
             foreach ($call in $installCalls) {
@@ -427,8 +446,16 @@ Describe 'Windows script AST and static safety checks' {
                 $sectionId = $getSectionCmd.CommandElements[1].Value
                 $manifest.Sections.ContainsKey($sectionId) | Should -BeTrue -Because "$($file.Name):$($call.Extent.StartLineNumber) references '$sectionId'"
 
-                $expectedInstaller = if ($call.GetCommandName() -eq 'Install-ScoopPackages') { 'scoop' } else { 'winget' }
-                $manifest.Sections[$sectionId].Installer | Should -Be $expectedInstaller -Because "$($file.Name):$($call.Extent.StartLineNumber) uses $($call.GetCommandName()) for '$sectionId'"
+                $installer = $null
+                for ($i = 1; $i -lt $call.CommandElements.Count; $i++) {
+                    $elem = $call.CommandElements[$i]
+                    if ($elem -is [System.Management.Automation.Language.CommandParameterAst] -and $elem.ParameterName -eq 'Installer') {
+                        $installer = $call.CommandElements[$i + 1].Value
+                        break
+                    }
+                }
+                $installer | Should -BeIn @('scoop', 'winget') -Because "$($file.Name):$($call.Extent.StartLineNumber) must pass -Installer for '$sectionId'"
+                $manifest.Sections[$sectionId].Installer | Should -Be $installer -Because "$($file.Name):$($call.Extent.StartLineNumber) uses -Installer $installer for '$sectionId'"
             }
         }
         $matchedCalls | Should -BeGreaterThan 0
