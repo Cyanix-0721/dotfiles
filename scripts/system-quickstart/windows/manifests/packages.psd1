@@ -164,6 +164,7 @@
                 @{ Name = 'codex'; Desc = 'OpenAI Codex CLI (AI 编程助手 / AI coding agent)'; Global = $false }
                 @{ Name = 'antigravity'; Desc = 'Antigravity (Google 的 agent 编排平台 / Google agent orchestration platform)'; Global = $false }
                 @{ Name = 'antigravity-cli'; Desc = 'antigravity-cli (Antigravity 终端优先 CLI，亦提供 agy 别名 / Terminal-first CLI for Antigravity agents, also exposed as agy)'; Global = $false }
+                @{ Name = 't3code'; Desc = 'T3 Code (编排 Claude Code、Codex、Cursor CLI、OpenCode 等 AI 编码代理的桌面应用 / Desktop app for orchestrating AI coding agents)'; Global = $false }
             )
         }
         'dev.aiDesktop' = @{
@@ -238,6 +239,12 @@
             Installer = 'winget'
             Packages  = @(
                 @{ Id = 'namazso.OpenHashTab'; Desc = 'OpenHashTab (文件哈希右键扩展 / File Hash Context Menu)'; InstallArgs = @('--exact', '--silent') }
+            )
+        }
+        'sys.teraCopy' = @{
+            Installer = 'winget'
+            Packages  = @(
+                @{ Id = 'CodeSector.TeraCopy'; Desc = 'TeraCopy (更安全快速的文件复制工具，集成资源管理器 / Faster, safer file copy utility with Explorer integration)'; InstallArgs = @('--exact', '--silent') }
             )
         }
         'sys.term' = @{

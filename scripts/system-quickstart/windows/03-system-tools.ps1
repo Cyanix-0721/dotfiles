@@ -142,6 +142,16 @@ else {
     Install-Packages -Installer winget -Packages (Get-PackageSection 'sys.openHashTab')
 }
 
+# TeraCopy（文件复制工具，资源管理器右键集成）
+Write-Header "TeraCopy (文件复制工具 / File Copy Utility)"
+
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Write-Warn "winget 未安装，跳过 TeraCopy 安装 / winget not installed, skipping TeraCopy installation"
+}
+else {
+    Install-Packages -Installer winget -Packages (Get-PackageSection 'sys.teraCopy')
+}
+
 # 终端与命令行工具
 Write-Header "终端与命令行工具 / Terminal & CLI Tools"
 
