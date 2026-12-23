@@ -127,24 +127,24 @@ else {
     Write-Warn "mise 不可用,跳过按全局配置安装 / mise unavailable, skipping install from global mise config"
 }
 
-# 1.3 Rust 交叉编译工具链（PixFold 的 rust/pixfold-core 用）
-# Rust cross-compile toolchain for PixFold's rust/pixfold-core.
+# 1.3 Rust 交叉编译工具链（PixFold 的 rust/pixfold-core 和 cpe-pocket 用）
+# Rust cross-compile toolchain for PixFold's rust/pixfold-core and cpe-pocket.
 # rust 本体由上面的 `mise install` 按全局配置（rust = "stable"）装；
-# 这里补它不管的两样：GNU host toolchain（本机无 MSVC 链接器）及其两个 Android target，
-# 以及该 toolchain 的 host 链接器（scoop 的 mingw-winlibs-ucrt）。
+# MSVC host 需要的 link.exe / Windows SDK 由 VS Build Tools 2026 提供（winget 装）；
+# 再补 Android 两个 target 与 cpe-pocket 的 aarch64-unknown-linux-musl target。
 Write-Step "Rust 交叉编译工具链 / Rust cross-compile toolchain"
-Install-Packages -Installer scoop -Packages (Get-PackageSection 'dev.rust')
+Install-Packages -Installer winget -Packages (Get-PackageSection 'dev.rust')
 
 if (Get-Command rustup -ErrorAction SilentlyContinue) {
     if (Test-DryRun) {
-        Write-Note "[dry-run] 将执行 / would run: rustup toolchain install stable-x86_64-pc-windows-gnu; rustup default stable-x86_64-pc-windows-gnu; rustup target add aarch64-linux-android x86_64-linux-android --toolchain stable-x86_64-pc-windows-gnu"
+        Write-Note "[dry-run] 将执行 / would run: rustup toolchain install stable; rustup default stable; rustup target add aarch64-linux-android x86_64-linux-android aarch64-unknown-linux-musl --toolchain stable"
     }
     else {
-        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('toolchain', 'install', 'stable-x86_64-pc-windows-gnu')
-        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('default', 'stable-x86_64-pc-windows-gnu')
-        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('target', 'add', 'aarch64-linux-android', 'x86_64-linux-android', '--toolchain', 'stable-x86_64-pc-windows-gnu')
+        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('toolchain', 'install', 'stable')
+        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('default', 'stable')
+        $null = Invoke-NativeQuiet -FilePath 'rustup' -Arguments @('target', 'add', 'aarch64-linux-android', 'x86_64-linux-android', 'aarch64-unknown-linux-musl', '--toolchain', 'stable')
         if ($LASTEXITCODE -eq 0) {
-            Write-Ok "Rust GNU host toolchain 与 Android targets 已就绪 / Rust GNU host toolchain and Android targets ready"
+            Write-Ok "Rust MSVC host toolchain 与 Android / musl targets 已就绪 / Rust MSVC host toolchain and Android/musl targets ready"
         }
         else {
             Write-Err "Rust 交叉编译工具链安装失败 / Rust cross-compile toolchain setup failed"
@@ -376,13 +376,16 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     Write-Warn "winget 未安装，跳过 VS BuildTools 安装 / winget not installed, skipping VS BuildTools installation"
 }
 else {
-    # BuildTools 体积大且非必需：交互与 -AutoYes 模式下均默认跳过 (y/N)
-    # BuildTools is large and optional: skipped by default both interactively and in -AutoYes mode (y/N)
-    if (Confirm-YesNo -Prompt "是否安装 Visual Studio BuildTools（含 C++ 桌面开发工作负载）？(y/N) / Install Visual Studio BuildTools (with C++ desktop workload)? (y/N)") {
+    # BuildTools 体积大，但 Rust MSVC host 的 link.exe 与 Windows SDK 依赖它；默认安装 (Y/n)
+    # BuildTools is large but required by the Rust MSVC host (link.exe + Windows SDK); default yes (Y/n)
+    if (Test-WingetInstalled -Id "Microsoft.VisualStudio.BuildTools") {
+        Write-Ok "VS BuildTools 已安装 / VS BuildTools is already installed"
+    }
+    elseif (Confirm-YesNo -Prompt "是否安装 Visual Studio BuildTools（含 C++ 桌面开发工作负载）？(Y/n) / Install Visual Studio BuildTools (with C++ desktop workload)? (Y/n)" -DefaultYes) {
         Write-Step "检查 VS BuildTools 安装状态 / Checking VS BuildTools installation status"
         if (-not (Test-WingetInstalled -Id "Microsoft.VisualStudio.BuildTools")) {
             Write-Step "通过 winget 安装 VS BuildTools（VCTools workload）/ Installing VS BuildTools (VCTools workload) via winget"
-            Invoke-WingetInstall -Id "Microsoft.VisualStudio.BuildTools" -InstallArgs @("--exact", "--override", "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive --norestart")
+            Invoke-WingetInstall -Id "Microsoft.VisualStudio.BuildTools" -InstallArgs @("--exact", "--override", "--wait --quiet --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended")
             if (-not (Test-DryRun)) {
                 if ($LASTEXITCODE -eq 0) {
                     Write-Ok "VS BuildTools 安装完成 / VS BuildTools installation completed"

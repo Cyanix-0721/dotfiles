@@ -124,9 +124,13 @@
             )
         }
         'dev.rust' = @{
-            Installer = 'scoop'
+            Installer = 'winget'
             Packages  = @(
-                @{ Name = 'mingw-winlibs-ucrt'; Desc = 'MinGW-w64 UCRT（Rust GNU host toolchain 的链接器——本机没有 MSVC 链接器 / linker for the Rust GNU host toolchain）'; Global = $false }
+                @{
+                    Id          = 'Microsoft.VisualStudio.BuildTools'
+                    Desc        = 'Visual Studio Build Tools 2026（MSVC 链接器 + Windows SDK，Rust MSVC host 用 / MSVC link.exe + Windows SDK for Rust MSVC host）'
+                    InstallArgs = @('--exact', '--override', '--wait --quiet --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended')
+                }
             )
         }
         'dev.ai' = @{
